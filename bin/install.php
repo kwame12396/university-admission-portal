@@ -89,4 +89,6 @@ try {
     }
 } catch (PDOException $e) {
     $fail(Db::isDuplicate($e) ? 'That email already has an account.' : 'Database problem: ' . $e->getMessage());
+} catch (RuntimeException $e) {
+    $fail($e->getMessage());
 }
