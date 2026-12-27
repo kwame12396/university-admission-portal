@@ -19,7 +19,7 @@
 
 **The database protects the rules.** One application per person, one grade per subject and the point limits are database constraints. The code checks them first to give a clear message.
 
-**Submitted means fixed.** Every change by an applicant first locks the application and checks that it is still a draft. An administrator can return it for corrections, which makes it a draft again and records why.
+**Submitted means fixed.** Every change to the programme, results, documents or identity details first locks the application and checks that it is still a draft. Only a phone number and address can be updated later. An administrator can return it for corrections, which makes it a draft again and records why.
 
 **Decisions name a version.** The decision form carries the number of the latest history entry. If anything has changed since the page was opened, the decision is refused and the administrator is asked to read it again.
 

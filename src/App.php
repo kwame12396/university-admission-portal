@@ -103,7 +103,7 @@ final class App
             if ($user === null) {
                 $this->session->flash('info', 'Sign in to continue.');
 
-                return Response::redirect('/');
+                return Response::redirect('/sign-in');
             }
             if ($roles !== [] && !in_array($user->role, $roles, true)) {
                 throw HttpException::forbidden();

@@ -54,7 +54,12 @@ final class Setup
                 $this->db->run('INSERT INTO applicant_profiles VALUES (?, ?, ?, ?, ?, ?)', [$user, "+267 7100 000{$number}", "2008-0{$number}-14", 'Motswana', "00000000{$number}", "Plot {$number}, Gaborone"]);
                 $submitted = date('Y-m-d H:i:s', (int) strtotime("-{$number} days 10:00"));
                 $id = $this->db->insert('applications', ['user_id' => $user, 'programme_id' => $programme, 'qualification' => $qualification, 'status' => $status, 'submitted_at' => $status === 'draft' ? null : $submitted]);
-                $subjects = Qualification::subjects($qualification);
+                $subjects = [];
+                foreach (Qualification::subjects($qualification) as $subject) {
+                    if (Qualification::clash($subject, $subjects) === null) {
+                        $subjects[] = $subject;
+                    }
+                }
                 foreach ($grades as $n => $grade) {
                     $this->db->insert('results', ['application_id' => $id, 'subject' => $subjects[$n], 'grade' => $grade, 'points' => (int) Qualification::points($qualification, $grade)]);
                 }

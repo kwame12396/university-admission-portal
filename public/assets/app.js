@@ -12,6 +12,21 @@ menuButton?.addEventListener('click', () => {
   menuButton.setAttribute('aria-expanded', String(open));
 });
 
+// Each programme is saved on its own, so warn before leaving other rows that were changed.
+const programmeForms = document.querySelectorAll('.programme');
+if (programmeForms.length > 0) {
+  const changed = new Set();
+  programmeForms.forEach((form) => {
+    form.addEventListener('input', () => changed.add(form));
+    form.addEventListener('submit', () => changed.delete(form));
+  });
+  window.addEventListener('beforeunload', (event) => {
+    if (changed.size > 0) {
+      event.preventDefault();
+    }
+  });
+}
+
 // Only ask for the qualification's name when "Another qualification" is chosen.
 const qualification = document.querySelector('#qualification');
 const nameField = document.querySelector('#qualification_name')?.closest('.field');

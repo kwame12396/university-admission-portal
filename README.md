@@ -25,7 +25,7 @@ This is a student project with example programmes. It does not belong to any uni
 - Review, accept, reject, reopen or return for corrections, with a message to the applicant
 - A ranking for each programme
 - Optional minimum scores and seat limits, and the choice to open or close each programme
-- A history of who changed what
+- A history of every status change and who made it
 
 ![The ranking page for one programme](docs/images/ranking.png)
 
@@ -43,7 +43,7 @@ Each grade is worth points. The score is the total of the six best subjects, so 
 
 The second table is this project's own assumption, made so that every qualification has the same maximum. It is not an official conversion. The tables are in `src/Domain/Qualification.php`.
 
-Applicants need at least five subjects to submit. Equal scores share a position in the ranking. The ranking does not check subject requirements for a programme, and it never accepts or rejects anyone by itself.
+Applicants need at least five subjects to submit. Two versions of one subject, such as IGCSE Mathematics Core and Extended, cannot both be entered. Equal scores share a position in the ranking. The ranking does not check subject requirements for a programme, and it never accepts or rejects anyone by itself.
 
 ## Try it with Docker
 
@@ -53,6 +53,12 @@ docker compose exec app php bin/install.php --demo
 ```
 
 Open <http://localhost:8080>. The second command prints the demo password. The people in the demo are invented.
+
+Emails are not sent while you try it out. To read them, run:
+
+```
+docker compose exec app sh -c 'cat storage/mail/*'
+```
 
 ## Set it up with XAMPP
 
@@ -115,4 +121,5 @@ tests/             unit tests and whole-request tests
 - One application for each person, with one programme choice.
 - Results are typed in by the applicant. An administrator has to compare them with the certificate.
 - Emails are sent during the request, so a slow mail server slows the page.
+- Someone using many addresses can still pause sign-in for one account for 15 minutes at a time.
 - There is no two-step sign-in, and no separate intake for each year.

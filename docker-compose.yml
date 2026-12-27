@@ -12,6 +12,7 @@ services:
       DB_USER: root
       DB_PASS: ${DB_PASS:-local-only}
       MAIL_DRIVER: log
+    volumes: ["storage:/var/www/app/storage"]
     depends_on:
       db: { condition: service_healthy }
   db:
@@ -25,3 +26,4 @@ services:
       retries: 30
 volumes:
   db:
+  storage:

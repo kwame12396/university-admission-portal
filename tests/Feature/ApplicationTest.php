@@ -68,16 +68,67 @@ final class ApplicationTest extends AppTestCase
         self::assertSame(0, $this->db->int('SELECT COUNT(*) FROM documents'));
     }
 
+    public function testOnlyContactDetailsCanChangeAfterSubmitting(): void
+    {
+        $a = $this->application('accepted');
+        $this->signIn($a['user_id']);
+        self::assertStringNotContainsString('name="id_number"', $this->get('/profile')->body);
+
+        $this->assertRedirect('/overview', $this->post('/profile', ['id_number' => 'SWAPPED', 'date_of_birth' => '2000-01-01', 'nationality' => 'Other', 'phone' => '72000000', 'address' => 'Maun']));
+        $profile = $this->db->one('SELECT * FROM applicant_profiles WHERE user_id = ?', [$a['user_id']]) ?? [];
+        self::assertSame(['123456789', '2008-01-01', 'Motswana'], [$profile['id_number'], $profile['date_of_birth'], $profile['nationality']]);
+        self::assertSame(['72000000', 'Maun'], [$profile['phone'], $profile['address']]);
+    }
+
+    public function testAReturnedApplicationCanBeSubmittedAfterItsProgrammeCloses(): void
+    {
+        $a = $this->application('draft');
+        foreach (['id', 'certificate'] as $type) {
+            $this->db->insert('documents', ['application_id' => $a['id'], 'type' => $type, 'stored_name' => "{$type}.pdf", 'original_name' => "{$type}.pdf", 'mime' => 'application/pdf']);
+        }
+        $this->db->update('programmes', $this->programme(), ['is_open' => 0]);
+        $this->signIn($a['user_id']);
+        $this->post('/application/submit');
+        self::assertStringContainsString('not complete', $this->flash());
+
+        $this->db->update('applications', $a['id'], ['submitted_at' => '2026-01-01 10:00:00']);
+        self::assertStringContainsString('BSc Computer Science', $this->get('/application')->body);
+        $this->assertRedirect('/application/results', $this->post('/application', ['programme_id' => (string) $this->programme(), 'qualification' => 'BGCSE']));
+        $this->assertRedirect('/overview', $this->post('/application/submit'));
+        self::assertStringContainsString('submitted', $this->flash());
+    }
+
+    public function testTwoVersionsOfOneSubjectAreRefused(): void
+    {
+        $this->signIn($this->application('draft', [], 'IGCSE')['user_id']);
+        $response = $this->post('/application/results', ['results' => [['subject' => 'Mathematics (Core)', 'grade' => 'C'], ['subject' => 'Mathematics (Extended)', 'grade' => 'B']]]);
+
+        self::assertSame(422, $response->status);
+        self::assertStringContainsString('Keep one', $response->body);
+    }
+
+    public function testDownloadsKeepTheEndingOfTheirRealType(): void
+    {
+        $a = $this->application('draft');
+        $this->signIn($a['user_id']);
+        foreach (['certificate.pdf.hta', "cert\u{202E}fdp.bat", '.pdf'] as $name) {
+            $this->post('/application/documents', ['type' => 'other'], ['document' => $this->upload($name)]);
+        }
+        self::assertSame(['certificate.pdf.pdf', 'certfdp.pdf', 'document.pdf'], array_column($this->db->all('SELECT original_name FROM documents ORDER BY id'), 'original_name'));
+    }
+
     public function testChangingQualificationClearsOldResults(): void
     {
         $a = $this->application('draft');
         $this->signIn($a['user_id']);
         $programme = ['programme_id' => (string) $this->programme()];
+        $this->db->insert('documents', ['application_id' => $a['id'], 'type' => 'certificate', 'stored_name' => 'c.pdf', 'original_name' => 'c.pdf', 'mime' => 'application/pdf']);
 
         $this->post('/application', $programme + ['qualification' => 'BGCSE']);
         self::assertSame(6, $this->db->int('SELECT COUNT(*) FROM results'));
         $this->post('/application', $programme + ['qualification' => 'IB']);
         self::assertSame(0, $this->db->int('SELECT COUNT(*) FROM results'));
+        self::assertSame('other', $this->db->one('SELECT type FROM documents')['type'] ?? null);
         self::assertStringContainsString('Visual Arts', $this->get('/application/results')->body);
     }
 

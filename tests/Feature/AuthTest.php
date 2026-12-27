@@ -21,7 +21,7 @@ final class AuthTest extends AppTestCase
         $this->assertRedirect('/home', $this->post('/sign-in', ['email' => strtoupper($this->email($id)), 'password' => self::PASSWORD]));
         self::assertSame(200, $this->get('/account')->status);
         $this->assertRedirect('/', $this->post('/sign-out'));
-        $this->assertRedirect('/', $this->get('/home'));
+        $this->assertRedirect('/sign-in', $this->get('/home'));
     }
 
     public function testWrongPasswordAndUnknownEmailLookTheSame(): void
@@ -78,7 +78,7 @@ final class AuthTest extends AppTestCase
         $this->assertRedirect('/sign-in', $this->post('/reset-password', ['token' => $token, 'password' => 'green kettle moon', 'password_confirm' => 'green kettle moon']));
         self::assertSame(422, $this->post('/reset-password', ['token' => $token, 'password' => 'another good one', 'password_confirm' => 'another good one'])->status);
         $this->session = $other;
-        $this->assertRedirect('/', $this->get('/home'));
+        $this->assertRedirect('/sign-in', $this->get('/home'));
         $this->assertRedirect('/home', $this->post('/sign-in', ['email' => $this->email($id), 'password' => 'green kettle moon']));
     }
 
@@ -91,6 +91,29 @@ final class AuthTest extends AppTestCase
         $new = ['password' => 'green kettle moon', 'password_confirm' => 'green kettle moon'];
         $this->post('/reset-password', $new + ['token' => substr($this->app()->auth->issueLink($id, 60), -64)]);
         $this->assertRedirect('/home', $this->post('/sign-in', ['email' => $this->email($id), 'password' => 'green kettle moon']));
+    }
+
+    public function testAnUnconfirmedAccountCanBeRecoveredByResettingThePassword(): void
+    {
+        $id = $this->user();
+        $this->db->update('users', $id, ['status' => 'pending']);
+        $this->post('/forgot-password', ['email' => $this->email($id)]);
+        preg_match('/reset-password\?token=([0-9a-f]{64})/', (string) file_get_contents($this->mailFiles()[0]), $match);
+        $this->post('/reset-password', ['token' => $match[1] ?? '', 'password' => 'green kettle moon', 'password_confirm' => 'green kettle moon']);
+
+        $this->assertRedirect('/home', $this->post('/sign-in', ['email' => $this->email($id), 'password' => 'green kettle moon']));
+    }
+
+    public function testAResetEmailIsSentRightAfterConfirming(): void
+    {
+        $id = $this->user();
+        $this->db->update('users', $id, ['status' => 'pending']);
+        $this->app()->auth->sendConfirmation($id);
+        preg_match('/token=([0-9a-f]{64})/', (string) file_get_contents($this->mailFiles()[0]), $match);
+        $this->post('/confirm-email', ['token' => $match[1] ?? '']);
+        $this->post('/forgot-password', ['email' => $this->email($id)]);
+
+        self::assertCount(2, $this->mailFiles());
     }
 
     public function testExpiredResetLinksAreRefused(): void
@@ -110,6 +133,17 @@ final class AuthTest extends AppTestCase
         self::assertSame(422, $this->post('/account', $new + ['current_password' => 'wrong'])->status);
         $this->assertRedirect('/account', $this->post('/account', $new + ['current_password' => self::PASSWORD]));
         self::assertSame(200, $this->get('/account')->status);
+    }
+
+    public function testGuessingTheCurrentPasswordIsLimited(): void
+    {
+        $this->signIn($this->user());
+        $new = ['password' => 'green kettle moon', 'password_confirm' => 'green kettle moon'];
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/account', $new + ['current_password' => 'wrong']);
+        }
+
+        self::assertStringContainsString('Too many attempts', $this->post('/account', $new + ['current_password' => self::PASSWORD])->body);
     }
 
     public function testEveryResponseHasSecurityHeaders(): void

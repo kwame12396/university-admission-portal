@@ -50,6 +50,30 @@ final class Qualification
         ],
     ];
 
+    // Two versions of one subject. Counting both would score the same knowledge twice.
+    private const CLASHES = [
+        ['Mathematics (Core)', 'Mathematics (Extended)'],
+        ['Mathematics: Analysis & Approaches', 'Mathematics: Applications & Interpretation'],
+        ['Mathematics', 'Mathematical Literacy', 'Technical Mathematics'],
+        ['English Home Language', 'English First Additional Language'],
+        ['Afrikaans Home Language', 'Afrikaans First Additional Language'],
+    ];
+
+    /**
+     * @param list<string> $chosen
+     * @return string|null the chosen subject that cannot be combined with this one
+     */
+    public static function clash(string $subject, array $chosen): ?string
+    {
+        foreach (self::CLASHES as $group) {
+            if (in_array($subject, $group, true)) {
+                return array_values(array_intersect($group, $chosen))[0] ?? null;
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<string> */
     public static function subjects(string $type): array
     {

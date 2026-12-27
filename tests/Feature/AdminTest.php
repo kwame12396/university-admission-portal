@@ -25,9 +25,9 @@ final class AdminTest extends AppTestCase
         return (string) ($this->db->one('SELECT status FROM applications WHERE id = ?', [$id])['status'] ?? '');
     }
 
-    private function move(int $id, string $to, string $message = ''): void
+    private function move(int $id, string $to, string $message = ''): string
     {
-        $this->post("/admin/applications/{$id}/status", ['version' => (string) $this->db->int('SELECT COALESCE(MAX(id), 0) FROM status_history WHERE application_id = ?', [$id]), 'to' => $to, 'message' => $message]);
+        return $this->post("/admin/applications/{$id}/status", ['version' => (string) $this->db->int('SELECT COALESCE(MAX(id), 0) FROM status_history WHERE application_id = ?', [$id]), 'to' => $to, 'message' => $message])->body;
     }
 
     public function testRankingOrdersByScoreAndSharesPositions(): void
@@ -78,17 +78,17 @@ final class AdminTest extends AppTestCase
         $this->move($id, 'draft', 'Fix your ID');
         $this->db->update('applications', $id, ['status' => 'review']);
         // The page was opened before the applicant changed anything, so it still has the old version.
-        $this->post("/admin/applications/{$id}/status", ['version' => '0', 'to' => 'accepted', 'message' => '']);
+        $body = $this->post("/admin/applications/{$id}/status", ['version' => '0', 'to' => 'accepted', 'message' => 'My typed message'])->body;
 
-        self::assertStringContainsString('has changed since', $this->flash());
+        self::assertStringContainsString('has changed since', $body);
+        self::assertStringContainsString('My typed message', $body);
         self::assertSame('review', $this->statusOf($id));
     }
 
     public function testReturningNeedsAMessageAndLetsTheApplicantEdit(): void
     {
         $a = $this->application();
-        $this->move($a['id'], 'draft');
-        self::assertStringContainsString('Write a message', $this->flash());
+        self::assertStringContainsString('Write a message', $this->move($a['id'], 'draft'));
         $this->move($a['id'], 'draft', 'Your ID photo is blurred');
         self::assertSame(404, $this->get("/admin/applications/{$a['id']}")->status);
 
@@ -103,9 +103,8 @@ final class AdminTest extends AppTestCase
         $first = $this->application('review')['id'];
         $second = $this->application('review')['id'];
         $this->move($first, 'accepted');
-        $this->move($second, 'accepted');
 
-        self::assertStringContainsString('no seats left', $this->flash());
+        self::assertStringContainsString('no seats left', $this->move($second, 'accepted'));
         self::assertSame('review', $this->statusOf($second));
     }
 

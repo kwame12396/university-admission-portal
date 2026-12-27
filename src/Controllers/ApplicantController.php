@@ -37,26 +37,32 @@ final class ApplicantController extends Controller
     public function saveProfile(Request $request): Response
     {
         $v = new Validator($request);
+        $fixed = $this->identityFixed();
         $data = [
             'phone' => $v->phone(),
-            'date_of_birth' => $v->date('date_of_birth', 'your date of birth'),
-            'nationality' => $v->text('nationality', 'your nationality', 60),
-            'id_number' => $v->text('id_number', 'your ID or passport number', 30),
+            'date_of_birth' => $fixed ? '' : $v->date('date_of_birth', 'your date of birth'),
+            'nationality' => $fixed ? '' : $v->text('nationality', 'your nationality', 60),
+            'id_number' => $fixed ? '' : $v->text('id_number', 'your ID or passport number', 30),
             'address' => $v->text('address', 'your postal address', 300),
         ];
-        if ($data['date_of_birth'] > date('Y-m-d', (int) strtotime('-14 years')) || $data['date_of_birth'] < '1920-01-01') {
+        if (!$fixed && ($data['date_of_birth'] > date('Y-m-d', (int) strtotime('-14 years')) || $data['date_of_birth'] < '1920-01-01')) {
             $v->fail('date_of_birth', 'Check your date of birth. Applicants must be at least 14.');
         }
         if (!$v->ok()) {
             return $this->profilePage($v->errors, $request->body);
         }
-        $this->app->db->run(
-            'INSERT INTO applicant_profiles (user_id, phone, date_of_birth, nationality, id_number, address) VALUES (?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE phone = VALUES(phone), date_of_birth = VALUES(date_of_birth), nationality = VALUES(nationality), id_number = VALUES(id_number), address = VALUES(address)',
-            [$this->user()->id, ...array_values($data)],
-        );
+        // An administrator may have returned the application since the page was opened. Nothing blank is ever saved.
+        if ($fixed && !$this->identityFixed()) {
+            throw new UserError('Your application was returned to you. Check all your details, then save them again.');
+        }
+        $all = $this->app->applications->saveProfile($this->user()->id, $data);
 
-        return $this->done('/overview', 'Personal details saved.');
+        return $this->done('/overview', $all ? 'Personal details saved.' : 'Phone number and address saved.');
+    }
+
+    private function identityFixed(): bool
+    {
+        return ($this->app->applications->forUser($this->user()->id)['status'] ?? 'draft') !== 'draft';
     }
 
     public function choice(Request $request): Response
@@ -197,7 +203,7 @@ final class ApplicantController extends Controller
     {
         $profile = $this->app->db->one('SELECT * FROM applicant_profiles WHERE user_id = ?', [$this->user()->id]);
 
-        return $this->app->render('applicant/profile', 'Personal details', ['profile' => $profile, 'errors' => $errors, 'old' => $old], $errors === [] ? 200 : 422);
+        return $this->app->render('applicant/profile', 'Personal details', ['profile' => $profile, 'fixed' => $this->identityFixed(), 'errors' => $errors, 'old' => $old], $errors === [] ? 200 : 422);
     }
 
     /**
@@ -211,8 +217,13 @@ final class ApplicantController extends Controller
             throw new UserError('Your application has been submitted and can no longer be changed.');
         }
 
+        $groups = $this->programmesByFaculty(true);
+        if ($application !== null && $application['submitted_at'] !== null) {
+            $groups[(string) $application['faculty']][(int) $application['programme_id']] = (string) $application['programme'];
+        }
+
         return $this->app->render('applicant/choice', 'Programme and qualification', [
-            'application' => $application, 'groups' => $this->programmesByFaculty(true), 'errors' => $errors, 'old' => $old,
+            'application' => $application, 'groups' => $groups, 'errors' => $errors, 'old' => $old,
         ], $errors === [] ? 200 : 422);
     }
 

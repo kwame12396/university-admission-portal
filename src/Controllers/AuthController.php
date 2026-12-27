@@ -100,7 +100,7 @@ final class AuthController extends Controller
         }
         $this->app->auth->requestReset($email);
 
-        return $this->signInPage('If that email has an account, a reset link is on its way. It works for one hour.');
+        return $this->signInPage('If that email has an account, a reset link is on its way. It works for one hour. We send one email every five minutes at most.');
     }
 
     public function confirm(Request $request): Response
@@ -148,7 +148,7 @@ final class AuthController extends Controller
         $new = $v->newPassword();
         if ($v->ok()) {
             try {
-                $this->app->auth->changePassword($this->user(), $request->secret('current_password'), $new);
+                $this->app->auth->changePassword($this->user(), $request->secret('current_password'), $new, $request->ip);
 
                 return $this->done('/account', 'Password changed. Other devices have been signed out.');
             } catch (UserError $e) {

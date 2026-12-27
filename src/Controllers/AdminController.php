@@ -25,7 +25,7 @@ final class AdminController extends Controller
             'counts' => $counts,
             'programmes' => $this->app->db->all(
                 "SELECT p.id, p.name, p.seats, COUNT(*) AS total, SUM(a.status IN ('pending', 'review')) AS undecided, SUM(a.status = 'accepted') AS accepted
-                 FROM programmes p JOIN applications a ON a.programme_id = p.id AND a.status <> 'draft' GROUP BY p.id, p.name, p.seats ORDER BY undecided DESC, total DESC, p.name LIMIT 10",
+                 FROM programmes p JOIN applications a ON a.programme_id = p.id AND a.status <> 'draft' GROUP BY p.id, p.name, p.seats HAVING undecided > 0 ORDER BY undecided DESC, total DESC, p.name",
             ),
         ]);
     }
@@ -53,6 +53,15 @@ final class AdminController extends Controller
 
     public function application(Request $request, int $id): Response
     {
+        return $this->applicationPage($id, [], []);
+    }
+
+    /**
+     * @param array<string, string> $errors
+     * @param array<array-key, mixed> $old
+     */
+    private function applicationPage(int $id, array $errors, array $old): Response
+    {
         $application = $this->app->applications->submitted($id);
         $position = null;
         $ranking = $this->app->applications->ranking((int) $application['programme_id']);
@@ -65,7 +74,8 @@ final class AdminController extends Controller
         return $this->app->render('admin/application', (string) $application['full_name'], [
             'application' => $application, 'position' => $position, 'rankedTotal' => count($ranking),
             'results' => $this->app->applications->results($id), 'documents' => $this->app->applications->documents($id), 'history' => $this->app->applications->history($id),
-        ]);
+            'errors' => $errors, 'old' => $old,
+        ], $errors === [] ? 200 : 422);
     }
 
     public function changeStatus(Request $request, int $id): Response
@@ -73,10 +83,15 @@ final class AdminController extends Controller
         $v = new Validator($request);
         $message = $v->text('message', 'a message', 2000, false);
         if (!$v->ok()) {
-            throw new UserError((string) reset($v->errors));
+            return $this->applicationPage($id, $v->errors, $request->body);
         }
         $to = $request->text('to');
-        $this->app->applications->changeStatus($id, $request->int('version'), $to, $message, $this->user());
+        try {
+            $this->app->applications->changeStatus($id, $request->int('version'), $to, $message, $this->user());
+        } catch (UserError $e) {
+            // Shows the page as it is now, and keeps the message that was typed.
+            return $this->applicationPage($id, ['message' => $e->getMessage()], $request->body);
+        }
 
         return $this->done($to === 'draft' ? '/admin/applications' : "/admin/applications/{$id}", $to === 'draft'
             ? Applications::reference($id) . ' returned to the applicant.'
@@ -103,7 +118,7 @@ final class AdminController extends Controller
             $groups[(string) $row['faculty']][] = $row;
         }
 
-        return $this->app->render('admin/programmes', 'Programmes', ['groups' => $groups]);
+        return $this->app->render('admin/programmes', 'Programmes', ['groups' => $groups, 'openFaculty' => $request->queryText('faculty')]);
     }
 
     public function saveProgramme(Request $request, int $id): Response
@@ -120,7 +135,7 @@ final class AdminController extends Controller
         }
         $this->app->db->update('programmes', $id, $data);
 
-        return $this->done('/admin/programmes', "{$programme['name']} saved.");
+        return $this->done('/admin/programmes?' . http_build_query(['faculty' => $programme['faculty']]), "{$programme['name']} saved.");
     }
 
     /** @return array{q: string, status: string, programme: int} */

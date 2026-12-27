@@ -19,10 +19,11 @@
 </section>
 <aside>
     <h2>Decision</h2>
+    <?= $form->summary() ?>
     <?= $form->open("/admin/applications/{$a['id']}/status") ?>
         <input type="hidden" name="version" value="<?= e($history[0]['id'] ?? 0) ?>">
         <?= $form->textarea('message', 'Message to the applicant', '', 'Needed when you return it for corrections, optional otherwise.') ?>
-        <div class="actions"><?php foreach ($next as $to => $label): ?><button name="to" value="<?= e($to) ?>"<?= in_array($to, ['review', 'accepted'], true) ? '' : ' class="button-quiet"' ?><?= in_array($to, ['accepted', 'rejected'], true) ? ' data-confirm="' . e($label) . ' this application and email the applicant?"' : '' ?>><?= e($label) ?></button><?php endforeach ?></div>
+        <div class="actions"><?php foreach ($next as $to => $label): ?><button name="to" value="<?= e($to) ?>"<?= in_array($to, ['review', 'accepted'], true) ? '' : ' class="button-quiet"' ?><?= in_array($to, ['accepted', 'rejected'], true) ? ' data-confirm="' . e($label) . ' this application and email the applicant?"' : ($to === 'draft' ? ' data-confirm="Return this application? You cannot open it again until the applicant submits it."' : '') ?>><?= e($label) ?></button><?php endforeach ?></div>
     </form>
     <h2>History</h2>
     <ol class="timeline"><?php foreach ($history as $h): ?><li><strong><?= e($h['status'] === 'draft' ? 'Returned for corrections' : ($h['status'] === 'pending' ? 'Submitted' : Status::LABELS[$h['status']])) ?></strong> <span class="muted"><?= e(show_date($h['created_at'], 'j M Y, H:i')) ?>, <?= e($h['changed_by_name'] ?? 'Unknown') ?></span><?php if ($h['message'] !== ''): ?><p class="prose"><?= e($h['message']) ?></p><?php endif ?></li><?php endforeach ?></ol>

@@ -43,7 +43,17 @@ final class Uploads
             throw new \RuntimeException('Upload directory is not writable.');
         }
 
-        return ['stored_name' => $stored, 'original_name' => mb_substr(basename($file['name']), 0, 200), 'mime' => $mime];
+        return ['stored_name' => $stored, 'original_name' => self::safeName($file['name'], $this->allowed[$mime]), 'mime' => $mime];
+    }
+
+    /** The ending comes from the checked content, so a download can never arrive as a program such as .hta or .bat. */
+    private static function safeName(string $name, string $extension): string
+    {
+        $base = pathinfo(basename(mb_scrub($name)), PATHINFO_FILENAME);
+        // Also drops invisible characters, which can make an ending look like a different one.
+        $base = trim((string) preg_replace('/\p{C}+/u', '', $base), ' .');
+
+        return mb_substr($base === '' ? 'document' : $base, 0, 180) . '.' . $extension;
     }
 
     public function path(string $storedName): string

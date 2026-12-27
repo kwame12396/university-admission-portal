@@ -143,7 +143,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--maroon); padding: 0.3r
 @media (max-width: 860px) {
   .hero, .results-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .results-form + aside { order: -1; }
-  .score-column span { font-size: 0.72rem; letter-spacing: -0.02em; }
+  .score-column span { font-size: 0.66rem; letter-spacing: -0.02em; }
   .menu-button { display: inline-block; background: none; border-color: #d9aab1; padding: 0.35rem 0.9rem; }
   .top nav { display: none; flex: 0 0 100%; flex-direction: column; align-items: stretch; }
   .menu-open .top nav { display: flex; }
@@ -152,3 +152,9 @@ summary { cursor: pointer; font-weight: 600; color: var(--maroon); padding: 0.3r
   .programme strong { grid-column: 1 / -1; }
 }
 @media print { .top, .foot, form { display: none; } }
+
+/* Phones with JavaScript turned off get the whole menu instead of a button that cannot work. */
+@media (max-width: 860px) and (scripting: none) {
+  .menu-button { display: none; }
+  .top nav { display: flex; }
+}

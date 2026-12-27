@@ -2,7 +2,7 @@
 <h1>Programmes</h1>
 <p>A minimum score marks applicants who are below it, but never rejects anyone. Once the seats are full, no more applicants can be accepted. Leave either one empty if it does not apply.</p>
 <?php foreach ($groups as $faculty => $programmes): ?>
-<details><summary><?= e($faculty) ?> (<?= count($programmes) ?>)</summary>
+<details<?= $faculty === $openFaculty ? ' open' : '' ?>><summary><?= e($faculty) ?> (<?= count($programmes) ?>)</summary>
     <div class="table-wrap"><?php foreach ($programmes as $p): $id = $p['id']; ?>
         <?= $form->open("/admin/programmes/{$id}", false, 'programme') ?>
             <strong><?= e($p['name']) ?><?php if ((int) $p['accepted'] > 0): ?> <span class="muted"><?= e($p['accepted']) ?> accepted</span><?php endif ?></strong>

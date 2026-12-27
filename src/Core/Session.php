@@ -21,6 +21,8 @@ final class Session
     public static function start(string $name, string $path, bool $secure): self
     {
         ini_set('session.use_strict_mode', '1');
+        // PHP may otherwise clear sessions after 24 minutes, in the middle of a long form.
+        ini_set('session.gc_maxlifetime', (string) self::IDLE_SECONDS);
         session_name($name);
         session_set_cookie_params(['path' => $path === '' ? '/' : $path, 'httponly' => true, 'secure' => $secure, 'samesite' => 'Lax']);
         session_start();

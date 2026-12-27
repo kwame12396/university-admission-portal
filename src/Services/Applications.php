@@ -77,7 +77,12 @@ final class Applications
     public function saveChoice(int $userId, int $programmeId, string $qualification, string $name): void
     {
         $this->db->transaction(function () use ($userId, $programmeId, $qualification, $name): void {
-            if ($this->db->one('SELECT id FROM programmes WHERE id = ? AND is_open = 1', [$programmeId]) === null) {
+            // Someone asked to correct an application may keep its programme, even if that has closed since.
+            $open = $this->db->one(
+                'SELECT id FROM programmes WHERE id = ? AND (is_open = 1 OR id = (SELECT programme_id FROM applications WHERE user_id = ? AND submitted_at IS NOT NULL))',
+                [$programmeId, $userId],
+            );
+            if ($open === null) {
                 throw new UserError('That programme is not open for applications. Choose another one.');
             }
             $data = ['programme_id' => $programmeId, 'qualification' => $qualification, 'qualification_name' => $name];
@@ -88,8 +93,9 @@ final class Applications
             );
             $application = $this->lockDraft($userId);
             if ($application['qualification'] !== $qualification) {
-                // Subjects and grades belong to one qualification, so old results no longer make sense.
+                // Subjects and grades belong to one qualification, so old results no longer make sense. Neither does the old certificate.
                 $this->db->run('DELETE FROM results WHERE application_id = ?', [$application['id']]);
+                $this->db->run("UPDATE documents SET type = 'other' WHERE application_id = ? AND type = 'certificate'", [$application['id']]);
             }
             $this->db->update('applications', (int) $application['id'], $data);
         });
@@ -119,6 +125,8 @@ final class Applications
                 $errors["grade-{$i}"] = "Row {$line}: choose a grade for {$subject}.";
             } elseif (in_array($subject, array_column($results, 'subject'), true)) {
                 $errors["subject-{$i}"] = "Row {$line}: {$subject} is listed twice.";
+            } elseif (($clash = Qualification::clash($subject, array_column($results, 'subject'))) !== null) {
+                $errors["subject-{$i}"] = "Row {$line}: {$subject} cannot be entered as well as {$clash}. Keep one.";
             } else {
                 $results[] = ['subject' => $subject, 'grade' => $grade, 'points' => $points];
             }
@@ -183,7 +191,7 @@ final class Applications
 
             return $missing;
         }
-        if (!$application['is_open']) {
+        if (!$application['is_open'] && $application['submitted_at'] === null) {
             $missing[] = ['text' => 'Choose another programme. This one has closed.', 'link' => '/application'];
         }
         $count = count($this->results((int) $application['id']));
@@ -260,9 +268,9 @@ final class Applications
     public function ranking(int $programmeId): array
     {
         return $this->db->all(
-            'SELECT a.id, a.qualification, a.status, a.submitted_at, u.full_name, COALESCE(s.score, 0) AS score,
+            "SELECT a.id, IF(a.qualification = 'Other', a.qualification_name, a.qualification) AS qualification, a.status, a.submitted_at, u.full_name, COALESCE(s.score, 0) AS score,
                     RANK() OVER (ORDER BY COALESCE(s.score, 0) DESC) AS position
-             FROM applications a JOIN users u ON u.id = a.user_id LEFT JOIN ' . self::SCORES . " s ON s.application_id = a.id
+             FROM applications a JOIN users u ON u.id = a.user_id LEFT JOIN " . self::SCORES . " s ON s.application_id = a.id
              WHERE a.programme_id = ? AND a.status <> 'draft' ORDER BY position, a.submitted_at, a.id",
             [$programmeId],
         );
@@ -277,8 +285,8 @@ final class Applications
         [$where, $params] = self::where($filter);
 
         return $this->db->all(
-            'SELECT a.id, a.status, a.qualification, a.submitted_at, u.full_name, u.email, p.name AS programme, p.faculty, COALESCE(s.score, 0) AS score
-             FROM applications a JOIN users u ON u.id = a.user_id JOIN programmes p ON p.id = a.programme_id LEFT JOIN ' . self::SCORES . " s ON s.application_id = a.id
+            "SELECT a.id, a.status, IF(a.qualification = 'Other', a.qualification_name, a.qualification) AS qualification, a.submitted_at, u.full_name, u.email, p.name AS programme, p.faculty, COALESCE(s.score, 0) AS score
+             FROM applications a JOIN users u ON u.id = a.user_id JOIN programmes p ON p.id = a.programme_id LEFT JOIN " . self::SCORES . " s ON s.application_id = a.id
              WHERE {$where} ORDER BY a.submitted_at DESC, a.id DESC" . ($limit > 0 ? " LIMIT {$limit} OFFSET {$offset}" : ''),
             $params,
         );
@@ -315,6 +323,31 @@ final class Applications
         }
 
         return [implode(' AND ', $where), $params];
+    }
+
+    /**
+     * Identity details are part of what administrators decide on, so they are fixed once the application is submitted.
+     *
+     * @param array{phone: string, date_of_birth: string, nationality: string, id_number: string, address: string} $data
+     * @return bool whether the identity details were saved too
+     */
+    public function saveProfile(int $userId, array $data): bool
+    {
+        return $this->db->transaction(function () use ($userId, $data): bool {
+            $application = $this->db->one('SELECT status FROM applications WHERE user_id = ? FOR UPDATE', [$userId]);
+            if ($application !== null && $application['status'] !== 'draft') {
+                $this->db->run('UPDATE applicant_profiles SET phone = ?, address = ? WHERE user_id = ?', [$data['phone'], $data['address'], $userId]);
+
+                return false;
+            }
+            $this->db->run(
+                'INSERT INTO applicant_profiles (user_id, phone, date_of_birth, nationality, id_number, address) VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE phone = VALUES(phone), date_of_birth = VALUES(date_of_birth), nationality = VALUES(nationality), id_number = VALUES(id_number), address = VALUES(address)',
+                [$userId, $data['phone'], $data['date_of_birth'], $data['nationality'], $data['id_number'], $data['address']],
+            );
+
+            return true;
+        });
     }
 
     /** @return array<string, mixed> */

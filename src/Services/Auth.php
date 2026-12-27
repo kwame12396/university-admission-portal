@@ -93,10 +93,10 @@ final class Auth
         $this->resolved = true;
     }
 
-    /** Says nothing about whether the account exists. */
+    /** Says nothing about whether the account exists. Unconfirmed accounts can use it too, because the link proves who owns the email. */
     public function requestReset(string $email): void
     {
-        $row = $this->db->one("SELECT id, email, full_name FROM users WHERE email = ? AND status = 'active'", [mb_strtolower($email)]);
+        $row = $this->db->one("SELECT id, email, full_name FROM users WHERE email = ?", [mb_strtolower($email)]);
         if ($row === null || !$this->claimEmail((int) $row['id'])) {
             return;
         }
@@ -119,14 +119,14 @@ final class Auth
         $this->mailer->send(
             (string) $row['email'],
             'Confirm your email address',
-            "Hello {$row['full_name']}\n\nOpen this link within three days to finish creating your admission portal account:\n{$link}\n\nIf you did not register, ignore this email.",
+            "Hello {$row['full_name']}\n\nOpen this link within three days to finish creating your admission portal account:\n{$link}\n\nIf you did not register, do not open it.",
         );
     }
 
     public function confirmEmail(string $token): bool
     {
         return $this->db->run(
-            "UPDATE users SET status = 'active', reset_token_hash = NULL, reset_expires_at = NULL WHERE reset_token_hash = ? AND reset_expires_at > ? AND status = 'pending'",
+            "UPDATE users SET status = 'active', reset_token_hash = NULL, reset_expires_at = NULL, link_sent_at = NULL WHERE reset_token_hash = ? AND reset_expires_at > ? AND status = 'pending'",
             [hash('sha256', $token), date('Y-m-d H:i:s')],
         ) === 1;
     }
@@ -155,26 +155,29 @@ final class Auth
     public function userForToken(string $token): ?int
     {
         $row = $this->db->one(
-            "SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > ? AND status = 'active'",
+            "SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > ?",
             [hash('sha256', $token), date('Y-m-d H:i:s')],
         );
 
         return $row === null ? null : (int) $row['id'];
     }
 
-    /** Also signs the account out everywhere else and uses up any reset link. */
+    /** Also signs the account out everywhere else, uses up any link and counts as confirming the email. */
     public function setPassword(int $userId, string $password): void
     {
         $this->db->run(
-            'UPDATE users SET password_hash = ?, session_version = session_version + 1, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?',
+            "UPDATE users SET status = 'active', password_hash = ?, session_version = session_version + 1, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?",
             [PasswordPolicy::hash($password), $userId],
         );
         $row = $this->db->one('SELECT email FROM users WHERE id = ?', [$userId]);
         (new LoginThrottle($this->db))->clearAccount((string) ($row['email'] ?? ''));
     }
 
-    public function changePassword(User $user, string $current, string $new): void
+    public function changePassword(User $user, string $current, string $new, string $ip): void
     {
+        if (!(new LoginThrottle($this->db))->allow($user->email, $ip)) {
+            throw new UserError('Too many attempts. Wait ' . LoginThrottle::MINUTES . ' minutes, then try again.');
+        }
         $row = $this->db->one('SELECT password_hash FROM users WHERE id = ?', [$user->id]);
         if ($row === null || !password_verify($current, (string) $row['password_hash'])) {
             throw new UserError('Your current password is not correct.');
