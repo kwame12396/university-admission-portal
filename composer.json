@@ -1,0 +1,22 @@
+{
+    "name": "kwame12396/university-admission-portal",
+    "description": "Online university applications, with scoring and ranking for administrators.",
+    "type": "project",
+    "require": {
+        "php": ">=8.2",
+        "ext-fileinfo": "*",
+        "ext-mbstring": "*",
+        "ext-pdo_mysql": "*"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": { "psr-4": { "App\\": "src/" }, "files": ["src/Core/helpers.php"] },
+    "autoload-dev": { "psr-4": { "Tests\\": "tests/" } },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=512M"
+    },
+    "config": { "platform": { "php": "8.2.12" }, "sort-packages": true }
+}

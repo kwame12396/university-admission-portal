@@ -1,0 +1,5 @@
+# For XAMPP, where the whole folder sits inside htdocs: every request goes to public/,
+# so source code, settings and uploads can never be opened directly.
+RewriteEngine On
+RewriteRule ^public/ - [L]
+RewriteRule ^(.*)$ public/$1 [L]

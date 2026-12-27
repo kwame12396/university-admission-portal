@@ -1,57 +1,118 @@
 # University Admission Portal
 
-A complete online admission management system: students apply, upload documents, and
-track their application; administrators review, score, rank, and export applicants —
-all from a web browser.
+A web system for university applications. Applicants choose a programme, enter their school results, upload documents and follow their status. Administrators review each application and see applicants ranked by score.
 
-## Features
+Built with PHP, MySQL and plain JavaScript. There is no framework and nothing to install to run it beyond PHP and a database.
 
-**Student portal**
-- Account signup/login with password reset (secure token flow: `random_bytes`,
-  expiry, single-use)
-- Online application with **80+ programme options** across faculties
-- Document uploads (certificates, transcripts) with an `.htaccess`-guarded uploads directory
-- Application status tracking and profile editing
+![An applicant's results page. Each block is one point, and the score updates as grades are chosen](docs/images/results.png)
 
-**Admin panel**
-- Application review with full applicant detail view
-- **Custom scoring & ranking algorithm** — applicants are scored against programme
-  requirements and ranked automatically
-- Bulk export of applications
-- Separate admin authentication
+This is a student project with example programmes. It does not belong to any university.
 
-## Tech stack
+## Main features
 
-| Layer | Tech |
-|---|---|
-| Backend | PHP 8 (PDO, prepared statements throughout) |
-| Database | MySQL / MariaDB |
-| Frontend | HTML, CSS, vanilla JavaScript (client-side validation) |
-| Auth | `password_hash` / `password_verify`, session-based |
+**For applicants**
 
-## Getting started
+- 87 undergraduate programmes in 10 faculties
+- BGCSE, IGCSE, IB, Matric and other qualifications, each with its own subjects and grades
+- A score that updates while grades are being chosen
+- Saved drafts, with a list of what is still missing
+- ID, certificate and other uploads as PDF, JPG or PNG
+- Status tracking, with an email at each change
 
-1. Run a local PHP + MySQL stack (XAMPP/WAMP/LAMP, PHP 8.0+).
-2. Create a database and import `db/ub_admission.sql`.
-3. Copy `config.sample.php` → `config.php` and fill in your DB credentials
-   (`config.php` is git-ignored, so credentials never reach version control).
-4. Serve the project root with Apache (mod_rewrite enabled) and open `index.php`.
-5. Create the initial admin account via `setup_db.php`, then remove that file.
+**For administrators**
+
+- Search, filters and a spreadsheet download
+- Review, accept, reject, reopen or return for corrections, with a message to the applicant
+- A ranking for each programme
+- Optional minimum scores and seat limits, and the choice to open or close each programme
+- A history of who changed what
+
+![The ranking page for one programme](docs/images/ranking.png)
+
+## How the score works
+
+Each grade is worth points. The score is the total of the six best subjects, so the highest possible is 6 × 8 = 48.
+
+| Letter grade | A* | A | B | C | D | E | F | G | U |
+|---|---|---|---|---|---|---|---|---|---|
+| **Points** | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+
+| IB or Matric level | 7 | 6 | 5 | 4 | 3 | 2 | 1 |
+|---|---|---|---|---|---|---|---|
+| **Points** | 8 | 7 | 6 | 5 | 4 | 3 | 0 |
+
+The second table is this project's own assumption, made so that every qualification has the same maximum. It is not an official conversion. The tables are in `src/Domain/Qualification.php`.
+
+Applicants need at least five subjects to submit. Equal scores share a position in the ranking. The ranking does not check subject requirements for a programme, and it never accepts or rejects anyone by itself.
+
+## Try it with Docker
+
+```
+docker compose up -d --build
+docker compose exec app php bin/install.php --demo
+```
+
+Open <http://localhost:8080>. The second command prints the demo password. The people in the demo are invented.
+
+## Set it up with XAMPP
+
+You need PHP 8.2 or newer, and MariaDB 10.4 or MySQL 8.0.16 or newer.
+
+1. Put this folder in `htdocs`.
+2. Copy `.env.example` to `.env`. Set `APP_URL` to the address of the folder, such as `http://localhost/university-admission-portal`, and fill in the database details.
+3. Run `php bin/install.php --demo` to create the database with demo data.
+4. Open the address you set in `APP_URL`.
+
+For real use, leave out `--demo` and create an administrator instead:
+
+```
+php bin/install.php --admin=name@example.com --name="Full Name"
+```
+
+This prints a link for choosing a password. No account is created with a default password.
+
+While `MAIL_DRIVER=log`, emails are saved as text files in `storage/mail` instead of being sent. New applicants find their confirmation link there.
+
+## Before putting it online
+
+- Set `APP_ENV=production` and an `https://` address in `APP_URL`.
+- Point the web server at the `public` folder.
+- Use a database user that can only reach this database.
+- Set `MAIL_DRIVER=mail` and `MAIL_FROM`, and check that emails arrive.
+- Back up the database and `storage/uploads`.
+
+## Tests
+
+```
+composer install
+composer test
+composer analyse
+```
+
+The tests wipe their own database, which must have a name ending in `_test`. Set `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASS` if yours are different from the XAMPP defaults. GitHub runs the same checks on every push, against MariaDB 10.4 and MySQL 8.4.
 
 ## Project structure
 
 ```
-├── admin/          # admin panel: applications, ranking, export
-├── db/             # schema (ub_admission.sql)
-├── includes/       # auth, shared functions, layout partials
-├── js/             # client-side validation
-├── uploads/        # applicant documents (.htaccess protected)
-├── application.php # the application form
-├── dashboard.php   # student dashboard
-└── index.php
+bin/install.php    creates the database, an administrator or the demo data
+database/          schema.sql
+public/            the only folder the web server shows: index.php, styles, script, fonts
+src/
+  Routes.php       every URL and which roles may use it
+  App.php          turns a request into a response
+  Controllers/     read the form, call a service, choose a page
+  Services/        applications, ranking, sign-in, demo data
+  Domain/          scoring, qualifications, statuses and the programme list
+  Core/            database, sessions, forms, uploads and other shared parts
+templates/         the pages
+tests/             unit tests and whole-request tests
 ```
 
----
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the main decisions. [CHANGELOG.md](CHANGELOG.md) lists what changed from version 1.
 
-Built by **Kwame Boateng** ([@kwame12396](https://github.com/kwame12396)) — AI automation
-& full-stack development.
+## Known limits
+
+- One application for each person, with one programme choice.
+- Results are typed in by the applicant. An administrator has to compare them with the certificate.
+- Emails are sent during the request, so a slow mail server slows the page.
+- There is no two-step sign-in, and no separate intake for each year.

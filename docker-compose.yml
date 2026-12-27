@@ -1,0 +1,27 @@
+# For trying the system out locally. Set real passwords before using it anywhere else.
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:8080:80"]
+    environment:
+      APP_ENV: local
+      APP_URL: http://localhost:8080
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: admission_portal
+      DB_USER: root
+      DB_PASS: ${DB_PASS:-local-only}
+      MAIL_DRIVER: log
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASS:-local-only}
+    volumes: ["db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 30
+volumes:
+  db:

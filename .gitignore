@@ -1,5 +1,8 @@
-﻿config.php
-*.log
 .env
-vendor/
-node_modules/
+/vendor/
+/storage/uploads/*
+/storage/mail/*
+/storage/logs/*
+!/storage/*/.gitkeep
+/.phpunit.cache/
+/coverage/
