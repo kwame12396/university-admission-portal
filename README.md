@@ -51,7 +51,7 @@ Applicants need at least five subjects to submit. Two versions of one subject, s
 |---|---|
 | [User guide](docs/USER-GUIDE.md) | Step by step for applicants and administrators, with pictures |
 | [Setup and maintenance](docs/SETUP.md) | Installing, settings, going online, backups and fixing problems |
-| [Rules](docs/RULES.md) | What the system allows, and the test that proves each rule |
+| [Rules](docs/RULES.md) | What the system allows, and the tests that check it |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is organised and the main decisions |
 | [Development](docs/DEVELOPMENT.md) | Running the tests, adding a page and code style |
 | [Database reference](docs/DATABASE.md) | Every table and column, with diagrams |

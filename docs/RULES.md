@@ -1,6 +1,6 @@
 # Rules
 
-This page lists what the system allows, where each rule is enforced and which test proves it. **Database** means that a constraint also refuses bad data, even if the code has a mistake.
+This page lists what the system allows, where each rule is enforced and which test checks it. An empty Test cell means no automated test covers that rule yet. **Database** means that a constraint also refuses bad data, even if the code has a mistake.
 
 ## How the score works
 
