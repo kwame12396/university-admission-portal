@@ -45,6 +45,21 @@ The second table is this project's own assumption, made so that every qualificat
 
 Applicants need at least five subjects to submit. Two versions of one subject, such as IGCSE Mathematics Core and Extended, cannot both be entered. Equal scores share a position in the ranking. The ranking does not check subject requirements for a programme, and it never accepts or rejects anyone by itself.
 
+## Documentation
+
+| Page | What it covers |
+|---|---|
+| [User guide](docs/USER-GUIDE.md) | Step by step for applicants and administrators, with pictures |
+| [Setup and maintenance](docs/SETUP.md) | Installing, settings, going online, backups and fixing problems |
+| [Rules](docs/RULES.md) | What the system allows, and the test that proves each rule |
+| [Architecture](docs/ARCHITECTURE.md) | How the code is organised and the main decisions |
+| [Development](docs/DEVELOPMENT.md) | Running the tests, adding a page and code style |
+| [Database reference](docs/DATABASE.md) | Every table and column, with diagrams |
+| [Pages and routes](docs/ROUTES.md) | Every address, its fields and who may use it |
+| [Security](docs/SECURITY.md) | How accounts and records are protected |
+
+A test compares these pages with the code, so a missing route, column or setting fails the build. [CHANGELOG.md](CHANGELOG.md) lists what changed from version 1.
+
 ## Try it with Docker
 
 ```
@@ -81,11 +96,7 @@ While `MAIL_DRIVER=log`, emails are saved as text files in `storage/mail` instea
 
 ## Before putting it online
 
-- Set `APP_ENV=production` and an `https://` address in `APP_URL`.
-- Point the web server at the `public` folder.
-- Use a database user that can only reach this database.
-- Set `MAIL_DRIVER=mail` and `MAIL_FROM`, and check that emails arrive.
-- Back up the database and `storage/uploads`.
+Follow the [checklist in the setup guide](docs/SETUP.md#going-online). It covers the web server, database permissions, upload limits, email and backups.
 
 ## Tests
 
@@ -110,11 +121,10 @@ src/
   Services/        applications, ranking, sign-in, demo data
   Domain/          scoring, qualifications, statuses and the programme list
   Core/            database, sessions, forms, uploads and other shared parts
+docs/              the documentation
 templates/         the pages
 tests/             unit tests and whole-request tests
 ```
-
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the main decisions. [CHANGELOG.md](CHANGELOG.md) lists what changed from version 1.
 
 ## Known limits
 
